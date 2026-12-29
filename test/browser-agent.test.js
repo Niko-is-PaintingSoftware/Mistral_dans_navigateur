@@ -115,6 +115,29 @@ describe('Agent navigateur - autorisation par site', () => {
     const result = await runTool('get_page_text', {}, ctx);
     assert.strictEqual(result.text, 'Page ordinaire');
   });
+
+  it('joint les liens visibles avec leur href exact', async () => {
+    installBrowserMock([{ id: 1, url: 'https://example.com/annonces?q=tv', active: true }]);
+    const original = chrome.scripting.executeScript;
+    chrome.scripting.executeScript = async (options) => {
+      if (String(options.func).includes('document.body?.innerText')) {
+        return [{
+          result: {
+            text: 'Annonces',
+            links: [{ label: 'Annonce 42', href: 'https://example.com/s-anzeige/annonce/4242' }],
+          },
+        }];
+      }
+      return original(options);
+    };
+    const ctx = createToolContext({ originalTask: 'Liste les annonces de cette page' });
+
+    const result = await runTool('get_page_text', {}, ctx);
+
+    assert.match(result.text, /^Annonces/);
+    assert.match(result.text, /\[Liens visibles/);
+    assert.match(result.text, /s-anzeige\/annonce\/4242/);
+  });
 });
 
 describe('Agent navigateur - panier et commande', () => {
